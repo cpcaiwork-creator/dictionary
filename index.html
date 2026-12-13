@@ -413,12 +413,22 @@ const TIERS=[
  {zh:'金牌',en:'Gold',min:200,c:['#ffe38f','#c48f22'],r:'#c0392b'},
  {zh:'白金牌',en:'Platinum',min:400,c:['#f2f6fa','#8fa3b5'],r:'#5b3fa0'}];
 const tierOf=n=>{let t=-1;TIERS.forEach((x,i)=>{if(n>=x.min)t=i});return t};
+// Medal: scalloped metal rim, embossed centre, star, shine; sparkles from Gold up
+const RIM=(()=>{let d='';for(let k=0;k<=96;k++){const a=k/96*Math.PI*2,r=20.6+1.4*Math.cos(a*16);d+=(k?'L':'M')+(32+r*Math.sin(a)).toFixed(2)+' '+(40-r*Math.cos(a)).toFixed(2)}return d+'Z'})();
+const STAR='m32 31.2 2.6 5.3 5.8.85-4.2 4.1 1 5.8-5.2-2.75-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z';
 function medal(i,locked){
-  const T=TIERS[i],id='m'+i+(locked?'l':'');
-  return `<svg viewBox="0 0 64 64" aria-hidden="true"${locked?' class="lock"':''}><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.c[0]}"/><stop offset="1" stop-color="${T.c[1]}"/></linearGradient></defs>
-  <path d="M22 2h8l6 18h-8z" fill="${T.r}"/><path d="M42 2h-8l-6 18h8z" fill="${T.r}" opacity=".8"/>
-  <circle cx="32" cy="40" r="21" fill="url(#${id})"/><circle cx="32" cy="40" r="16.5" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/>
-  <path d="m32 30 3 6.1 6.7 1-4.85 4.7 1.15 6.7L32 45.3l-6 3.2 1.15-6.7-4.85-4.7 6.7-1z" fill="rgba(255,255,255,.8)"/></svg>`;
+  const T=TIERS[i],id='m'+i+(locked?'l':''),fancy=i>=5;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"${locked?' class="lock"':''}><defs>
+  <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.c[0]}"/><stop offset="1" stop-color="${T.c[1]}"/></linearGradient>
+  <linearGradient id="${id}i" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.c[1]}"/><stop offset=".55" stop-color="${T.c[0]}"/><stop offset="1" stop-color="${T.c[0]}"/></linearGradient></defs>
+  <path d="M17 1h10l8 23H25z" fill="${T.r}"/><path d="M47 1H37l-8 23h10z" fill="${T.r}" style="filter:brightness(.82)"/>
+  <path d="M21 1h2l8 23h-2zM43 1h-2l-8 23h2z" fill="rgba(255,255,255,.45)"/>
+  <path d="${RIM}" fill="url(#${id})"/>
+  <circle cx="32" cy="40" r="15.5" fill="url(#${id}i)"/>
+  <circle cx="32" cy="40" r="17.6" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1"/>
+  <path d="${STAR}" fill="rgba(0,0,0,.22)" transform="translate(.7 .9)"/><path d="${STAR}" fill="rgba(255,255,255,.95)" stroke="${T.c[1]}" stroke-width=".7" stroke-linejoin="round"/>
+  <path d="M16.5 36.5A16 16 0 0 1 28 24.8" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.8" stroke-linecap="round"/>
+  ${fancy?'<path d="M53 22l1.1 3 3 1.1-3 1.1-1.1 3-1.1-3-3-1.1 3-1.1zM10.5 50l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z" fill="#ffcf3f"/>':''}</svg>`;
 }
 let wfilter='all',editing=false;
 function renderWords(){
@@ -524,7 +534,7 @@ setMode(store.get('pd-mode','zh-en'));renderWords();if(location.hash==='#words')
 </script>
 <script>
 // App version: change this AND VERSION in sw.js together when publishing an update
-const APP_VERSION='v1.1',APP_DATE='2026-12-13';
+const APP_VERSION='v1.2',APP_DATE='2026-12-13';
 document.getElementById('ver').textContent=`版本 ${APP_VERSION}（${APP_DATE}）`;
 // Installable app: keep a copy on the phone so it opens offline
 if('serviceWorker' in navigator){
