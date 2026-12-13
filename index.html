@@ -127,6 +127,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 @media(prefers-reduced-motion:reduce){.shake{animation:none}}
 [hidden]{display:none!important}
+.tr-src,.tr-res{margin:0;font-size:22px;line-height:1.35;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}.tr-res{font-weight:500}
 </style>
 </head>
 <body>
@@ -155,7 +156,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   </form>
   <div id="sugg"></div>
   <div id="entry" aria-live="polite"><p class="state">字典載入中…</p></div>
-  <p class="foot"><span id="count"></span>資料來源：CC-CEDICT、ECDICT、Tatoeba 例句、國立國語院《韓國語基礎辭典》。全部以繁體中文顯示，可離線使用。<br><span id="ver"></span></p>
+  <p class="foot"><span id="count"></span>資料來源：CC-CEDICT、ECDICT、Tatoeba 例句、國立國語院《韓國語基礎辭典》；句子翻譯由 MyMemory 提供（需網路）。全部以繁體中文顯示，可離線使用。<br><span id="ver"></span></p>
 </div>
 <div class="wrap" id="v-words" hidden>
   <div class="top"><h1>Word List</h1><button class="link" type="button" id="edit" style="font-size:17px;min-height:44px">編輯</button></div>
@@ -272,7 +273,7 @@ const ENGINE = (() => {
   function koLookup(q) {
     q = q.trim(); let ids = koMap.get(q);
     if (!ids && !q.endsWith('다')) ids = koMap.get(q + '다');
-    if (!ids && q.endsWith('요')) ids = koMap.get(q.slice(0, -1) + '다') || koMap.get(q.replace(/(아|어|여|해)요$/, '다'));
+    if (!ids && q.endsWith('요')) ids = koMap.get(q.slice(0, -1) + '다') || koMap.get(q.replace(/해요$/, '하다')) || koMap.get(q.replace(/(아|어|여|해)요$/, '다'));
     return (ids || []).map(i => { const e = koEntry(i); const o = han(e.origin); if (o) { const z = zhMap.get(o); e.zhWord = z ? zhEntry(z[0]) : null; } return e; });
   }
   function zhToKo(q) {
@@ -307,7 +308,7 @@ const ENGINE = (() => {
     const good = ids.filter(i => D.sent[i][1].length >= 18), use = (good.length >= n ? good : ids).slice(0, n);
     return use.map(i => ({ en: D.sent[i][1], zh: D.sent[i][0] }));
   }
-  const suggest = (mode, q) => { q = q.trim(); if (!q) return []; if (mode.startsWith('zh')) return prefix(zhKeys, q, 8); if (mode.startsWith('ko')) return prefix(koKeys, q, 8); return prefix(enKeys, q.toLowerCase(), 8); };
+  const suggest = (mode, q) => { q = q.trim(); if (!q || mode === 'tr') return []; if (mode.startsWith('zh')) return prefix(zhKeys, q, 8); if (mode.startsWith('ko')) return prefix(koKeys, q, 8); return prefix(enKeys, q.toLowerCase(), 8); };
   return { init, sentEn, sentZh, toTrad, zhLookup, segment, enIdx, enEntry, enToZhMore, koLookup, zhToKo, suggest, prefix: (m, q, n) => prefix(m === 'zh' ? zhKeys : m === 'ko' ? koKeys : enKeys, q, n) };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE;
@@ -320,7 +321,8 @@ const MODES=[
  {id:'en-zh',label:'英→中',full:'English → 中文',ph:'English word'},
  {id:'en-en',label:'英→英',full:'English → English',ph:'English word'},
  {id:'zh-ko',label:'中→韓',full:'中文 → 한국어',ph:'中文，例如：學校'},
- {id:'ko-zh',label:'韓→中',full:'한국어 → 中文',ph:'한국어, 예: 사랑'}
+ {id:'ko-zh',label:'韓→中',full:'한국어 → 中文',ph:'한국어, 예: 사랑'},
+ {id:'tr',label:'句子',full:'句子翻譯（需網路）',ph:'輸入句子 · Sentence · 문장'}
 ];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -466,7 +468,59 @@ $('wlist').addEventListener('click',e=>{
   const o=e.target.closest('[data-open]');if(o){const x=words[+o.dataset.open];show('search');setMode(x.m);$('q').value=x.w;lookup(x.w,false)}
 });
 
-const R={'zh-en':rZhEn,'en-zh':rEnZh,'en-en':rEnEn,'zh-ko':rZhKo,'ko-zh':rKoZh};
+// ===== 句子翻譯 Sentence translation (online, MyMemory; offline word breakdown below) =====
+const TL={zh:{code:'zh-TW',g:'zh-TW',say:'zh-TW',n:'中文'},en:{code:'en-GB',g:'en',say:'en-US',n:'English'},ko:{code:'ko-KR',g:'ko',say:'ko-KR',n:'한국어'}};
+const detectLang=q=>/[가-힣ᄀ-ᇿ㄰-㆏]/.test(q)?'ko':/[㐀-鿿豈-﫿]/.test(q)?'zh':'en';
+const pickTo=from=>{const t=store.get('pd-tr-to','');return t&&t!==from&&TL[t]?t:from==='zh'?'en':'zh'};
+function chunks(q){ // MyMemory takes up to 500 bytes per request
+  const enc=new TextEncoder(),parts=q.match(/[^.!?。！？\n]+[.!?。！？]*\s*/g)||[q],out=[];let cur='';
+  for(let p of parts){
+    while(enc.encode(p).length>450){let n=Math.min(p.length,150);while(enc.encode(p.slice(0,n)).length>450)n--;if(cur){out.push(cur);cur=''}out.push(p.slice(0,n));p=p.slice(n)}
+    if(enc.encode(cur+p).length>450){out.push(cur);cur=p}else cur+=p;
+  }
+  if(cur.trim())out.push(cur);return out.map(c=>c.trim()).filter(Boolean);
+}
+async function mtOne(text,from,to){
+  const u='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair='+TL[from].code+'|'+TL[to].code;
+  const r=await fetch(u);if(!r.ok)throw r.status===429?'quota':'net';
+  const j=await r.json(),t=j&&j.responseData&&j.responseData.translatedText;
+  if(j.responseStatus==429||/MYMEMORY WARNING/i.test(t||''))throw 'quota';
+  if(!t||(j.responseStatus&&j.responseStatus!=200))throw 'net';
+  const d=document.createElement('textarea');d.innerHTML=t;return d.value; // decode &#39; etc.
+}
+let trSeq=0;
+async function runTr(q,from,to){
+  const me=++trSeq,box=$('trOut');if(!box)return;
+  if(!navigator.onLine){box.innerHTML='<p class="state" style="padding:16px">句子翻譯需要網路。下面的逐詞解釋離線也能用。</p>';return}
+  box.innerHTML='<p class="state" style="padding:16px">翻譯中…</p>';
+  try{
+    let out=[];for(const c of chunks(q))out.push(await mtOne(c,from,to));
+    let t=out.join(from==='en'&&to!=='en'?'':' ').trim();if(to==='zh')t=ENGINE.toTrad(t);
+    if(me!==trSeq)return;
+    box.innerHTML=`<div class="group hero" style="margin-top:0"><div class="row1"><p class="tr-res">${esc(t)}</p><div class="acts">${sayBtn(t,TL[to].say)}</div></div></div>`;
+  }catch(e){
+    if(me!==trSeq)return;
+    box.innerHTML=`<p class="state" style="padding:16px">${e==='quota'?'今天的免費翻譯額度用完了，明天會恢復。可以先用下面的 Google 翻譯。':'翻譯失敗，請檢查網路後再試一次。'}</p>`;
+  }
+}
+function rTr(q){
+  const from=detectLang(q),to=pickTo(from);
+  const seg=`<div class="seg" id="trTo" style="grid-template-columns:repeat(3,minmax(0,1fr))">${Object.keys(TL).map(k=>`<button type="button" data-to="${k}" aria-pressed="${k===to}"${k===from?' disabled style="opacity:.35"':''}>翻成 ${TL[k].n}</button>`).join('')}</div>`;
+  const g=`https://translate.google.com/?sl=auto&tl=${TL[to].g}&op=translate&text=${encodeURIComponent(q)}`;
+  let h=`<div class="group hero"><div class="row1"><p class="tr-src">${esc(q)}</p><div class="acts">${sayBtn(q,TL[from].say)}</div></div><div class="tags"><span class="tag">${TL[from].n} → ${TL[to].n}</span></div></div>`+seg;
+  h+=`<p class="sh" style="margin:24px 16px 7px">翻譯</p><div id="trOut"></div>`;
+  h+=`<div class="group" style="margin-top:12px"><a class="cell" href="${esc(g)}" target="_blank" rel="noopener" style="text-decoration:none"><span class="main"><span class="t" style="color:var(--blue)">用 Google 翻譯開啟</span></span>${CHEV}</a></div>`;
+  // offline word-by-word breakdown from the dictionary
+  let words=[];
+  if(from==='zh')words=ENGINE.segment(ENGINE.toTrad(q)).filter((w,i,a)=>a.indexOf(w)===i).map(w=>{const z=ENGINE.zhLookup(w)[0];return z&&navRow(z.trad,glossShort(z),'zh-en')});
+  else if(from==='en')words=[...new Set((q.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g)||[]))].map(w=>{const i=ENGINE.enIdx(w);if(i<0||w.length<2)return '';const e=ENGINE.enEntry(i);return navRow(w,(e.trans[0]||{}).text||'','en-zh')});
+  else words=[...new Set(q.match(/[가-힣]+/g)||[])].map(w=>{const k=ENGINE.koLookup(w)[0];return k&&navRow(k.word,koDetail(k),'ko-zh')});
+  h+=sec('逐詞解釋（離線）',words.filter(Boolean).slice(0,20).join(''));
+  setTimeout(()=>runTr(q,from,to),0);
+  return h;
+}
+$('entry').addEventListener('click',e=>{const b=e.target.closest('[data-to]');if(!b||b.disabled)return;store.set('pd-tr-to',b.dataset.to);const q=$('q').value.trim();if(q)$('entry').innerHTML=rTr(q)});
+const R={'zh-en':rZhEn,'en-zh':rEnZh,'en-en':rEnEn,'zh-ko':rZhKo,'ko-zh':rKoZh,'tr':rTr};
 
 function lookup(q,save=true){
   clearTimeout(st);q=(q||'').trim();if(!q||!ready)return;
@@ -524,7 +578,7 @@ setMode(store.get('pd-mode','zh-en'));renderWords();if(location.hash==='#words')
 </script>
 <script>
 // App version: change this AND VERSION in sw.js together when publishing an update
-const APP_VERSION='v1.1',APP_DATE='2026-12-13';
+const APP_VERSION='v1.2',APP_DATE='2026-12-13';
 document.getElementById('ver').textContent=`版本 ${APP_VERSION}（${APP_DATE}）`;
 // Installable app: keep a copy on the phone so it opens offline
 if('serviceWorker' in navigator){
