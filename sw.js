@@ -1,12 +1,12 @@
 // Keeps the dictionary on the device so it opens without internet.
 // Bump VERSION whenever index.html changes so phones pick up the update.
-const VERSION = 'dict-v1';
+const VERSION = 'dict-v1.1';  // keep in step with APP_VERSION in index.html
 const FILES = ['./', 'index.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png',
   'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()

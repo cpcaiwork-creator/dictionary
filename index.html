@@ -155,7 +155,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   </form>
   <div id="sugg"></div>
   <div id="entry" aria-live="polite"><p class="state">字典載入中…</p></div>
-  <p class="foot"><span id="count"></span>資料來源：CC-CEDICT、ECDICT、Tatoeba 例句、國立國語院《韓國語基礎辭典》。全部以繁體中文顯示，可離線使用。</p>
+  <p class="foot"><span id="count"></span>資料來源：CC-CEDICT、ECDICT、Tatoeba 例句、國立國語院《韓國語基礎辭典》。全部以繁體中文顯示，可離線使用。<br><span id="ver"></span></p>
 </div>
 <div class="wrap" id="v-words" hidden>
   <div class="top"><h1>Word List</h1><button class="link" type="button" id="edit" style="font-size:17px;min-height:44px">編輯</button></div>
@@ -523,8 +523,16 @@ setMode(store.get('pd-mode','zh-en'));renderWords();if(location.hash==='#words')
 }
 </script>
 <script>
+// App version: change this AND VERSION in sw.js together when publishing an update
+const APP_VERSION='v1.1',APP_DATE='2026-12-13';
+document.getElementById('ver').textContent=`版本 ${APP_VERSION}（${APP_DATE}）`;
 // Installable app: keep a copy on the phone so it opens offline
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){
+  const hadOld=!!navigator.serviceWorker.controller;let reloaded=false;
+  // when a newer version takes over, reload once so it shows right away
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadOld&&!reloaded){reloaded=true;location.reload()}});
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
 </script>
 </body>
 </html>
